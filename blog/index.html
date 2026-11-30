@@ -848,46 +848,13 @@
       cards.forEach(c => blogList.insertBefore(c, noResultsEl));
     }
 
-    /* ===== 3. LOAD MORE ===== */
+    /* ===== 3. LOAD MORE + SEARCH + FILTER ===== */
     const loadMoreBtn = document.getElementById('loadMoreBtn');
     const loadCountEl = document.getElementById('loadCount');
     const loadMoreWrap = document.getElementById('loadMoreWrap');
-    let visibleCount = POSTS_PER_PAGE;
-
-    function applyLoadMore() {
-      const allCards = [...document.querySelectorAll('.blog-card')];
-      const total = allCards.length;
-      allCards.forEach((card, i) => {
-        // Respect other filters — if card has inline "display:none" from search, don't touch it
-        if (card.dataset.searchHidden === 'true') return;
-        card.style.display = i < visibleCount ? '' : 'none';
-      });
-
-      // Update count text
-      const shown = Math.min(visibleCount, total);
-      if (loadCountEl) {
-        loadCountEl.textContent = total > 0 ? `Showing ${shown} of ${total} posts` : '';
-      }
-
-      // Hide button if all visible
-      if (loadMoreWrap) {
-        loadMoreWrap.style.display = visibleCount >= total ? 'none' : 'block';
-      }
-    }
-
-    if (loadMoreBtn) {
-      loadMoreBtn.addEventListener('click', () => {
-        visibleCount += POSTS_PER_PAGE;
-        applyLoadMore();
-      });
-    }
-
-    // Initial pass
-    applyLoadMore();
-
-    /* ===== 4. SEARCH BAR (LIVE FILTER) ===== */
     const searchInput = document.getElementById('blogSearch');
     const searchClear = document.getElementById('searchClear');
+    let visibleCount = POSTS_PER_PAGE;
     let activeFilter = 'all';
 
     function filterCards() {
@@ -895,7 +862,7 @@
       const allCards = [...document.querySelectorAll('.blog-card')];
       let matchingTotal = 0;
 
-      // First pass: how many cards match the search+filter?
+      // First pass: mark matches
       allCards.forEach(card => {
         const matchesSearch = !q || card.textContent.toLowerCase().includes(q);
         const matchesFilter = activeFilter === 'all' || card.dataset.category === activeFilter;
@@ -903,31 +870,20 @@
         if (card.dataset.matches === 'true') matchingTotal++;
       });
 
-      // Second pass: show only first `visibleCount` matching cards
+      // Second pass: show first `visibleCount` matches only
       let shown = 0;
       allCards.forEach(card => {
-        if (card.dataset.matches === 'true') {
-          if (shown < visibleCount) {
-            card.style.display = '';
-            shown++;
-          } else {
-            card.style.display = 'none';
-          }
+        if (card.dataset.matches === 'true' && shown < visibleCount) {
+          card.style.display = '';
+          shown++;
         } else {
           card.style.display = 'none';
         }
       });
 
-      // No results message
       if (noResultsEl) noResultsEl.classList.toggle('show', matchingTotal === 0);
-
-      // Show / hide clear button
       if (searchClear) searchClear.classList.toggle('show', q.length > 0);
-
-      // Show / hide Load More based on remaining matches
-      if (loadMoreWrap) {
-        loadMoreWrap.style.display = shown < matchingTotal ? 'block' : 'none';
-      }
+      if (loadMoreWrap) loadMoreWrap.style.display = shown < matchingTotal ? 'block' : 'none';
       if (loadCountEl) {
         loadCountEl.textContent = matchingTotal > 0
           ? `Showing ${shown} of ${matchingTotal} matching posts`
@@ -935,9 +891,16 @@
       }
     }
 
+    if (loadMoreBtn) {
+      loadMoreBtn.addEventListener('click', () => {
+        visibleCount += POSTS_PER_PAGE;
+        filterCards();
+      });
+    }
+
     if (searchInput) {
       searchInput.addEventListener('input', () => {
-        visibleCount = POSTS_PER_PAGE;   // Reset pagination on new search
+        visibleCount = POSTS_PER_PAGE;
         filterCards();
       });
     }
@@ -950,28 +913,19 @@
       });
     }
 
-    /* ===== 5. CATEGORY FILTER TABS ===== */
+    /* ===== 4. CATEGORY FILTER TABS ===== */
     document.querySelectorAll('#filterTabs button').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('#filterTabs button').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         activeFilter = btn.dataset.filter || 'all';
-        visibleCount = POSTS_PER_PAGE;   // Reset pagination on filter change
+        visibleCount = POSTS_PER_PAGE;
         filterCards();
       });
     });
 
-    /* ===== 6. LOAD MORE CLICK — respect active search/filter ===== */
-    if (loadMoreBtn) {
-      loadMoreBtn.addEventListener('click', () => {
-        // visibleCount already incremented above; now re-run filterCards to respect search
-        filterCards();
-      });
-    }
-
-    // Re-run filter (to initialise search logic) on load
+    // Initial render
     filterCards();
-    const POSTS_PER_PAGE = 6;   // ← change 6 to 9, 12, whatever you prefer
   </script>
 </body>
 </html>
